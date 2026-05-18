@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>畅扫机器人智能客服</title>
+<!-- All dependencies bundled inline - no external CDN needed -->
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root {
+  --bg:#f1f5f9; --surface:#fff; --surface2:#f8fafc; --border:#e2e8f0;
+  --text:#1e293b; --text2:#64748b; --text3:#94a3b8;
+  --primary:#6366f1; --primary-hover:#4f46e5; --primary-bg:#eef2ff;
+  --danger:#ef4444; --success:#10b981;
+  --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --radius:12px; --radius-sm:8px;
+  --sidebar-w:272px;
+}
+body {
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;
+  background:var(--bg); color:var(--text); height:100vh; overflow:hidden;
+}
+.app{display:flex;height:100vh;max-width:1280px;margin:0 auto;box-shadow:0 4px 24px rgba(0,0,0,.06)}
+.sidebar{
+  width:var(--sidebar-w);flex-shrink:0;background:var(--surface2);
+  border-right:1px solid var(--border);display:flex;flex-direction:column;
+  transition:width .25s,margin .25s;z-index:30;
+}
+.sidebar.collapsed{width:0;margin-left:calc(var(--sidebar-w) * -1);overflow:hidden;border-right:none}
+.sidebar-inner{width:var(--sidebar-w);flex-shrink:0;display:flex;flex-direction:column;height:100%;padding:16px}
+.sidebar-logo{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.sidebar-logo .icon{width:34px;height:34px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;flex-shrink:0}
+.sidebar-logo .name{font-size:14px;font-weight:700;color:var(--text);white-space:nowrap}
+.btn-new{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  width:100%;padding:10px;border:1px dashed var(--border);border-radius:var(--radius-sm);
+  background:var(--surface);cursor:pointer;font-size:13px;color:var(--primary);font-weight:500;
+  transition:all .15s;margin-bottom:12px;
+}
+.btn-new:hover{background:var(--primary-bg);border-color:var(--primary)}
+.session-list{flex:1;overflow-y:auto;min-height:0}
+.session-list .label{font-size:11px;color:var(--text3);padding:4px 4px 6px;letter-spacing:.3px}
+.session-item{
+  display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;
+  border:none;border-radius:var(--radius-sm);background:transparent;
+  cursor:pointer;font-size:13px;color:var(--text);text-align:left;
+  transition:background .12s;position:relative;
+}
+.session-item:hover{background:#e2e8f0}
+.session-item.active{background:var(--primary-bg);color:var(--primary);font-weight:500}
+.session-item .title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.session-item .time{font-size:10px;color:var(--text3);flex-shrink:0}
+.session-item .del{
+  opacity:0;width:20px;height:20px;border-radius:5px;border:none;
+  background:transparent;color:var(--text2);cursor:pointer;font-size:12px;
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+}
+.session-item:hover .del{opacity:1}
+.session-item .del:hover{background:#fee2e2;color:var(--danger)}
+.empty-sessions{text-align:center;color:var(--text3);font-size:12px;padding:16px 8px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--surface)}
+.header{
+  display:flex;align-items:center;gap:10px;padding:12px 16px;
+  border-bottom:1px solid var(--border);flex-shrink:0;background:var(--surface);
+}
+.header .toggle-btn{
+  width:32px;height:32px;border-radius:var(--radius-sm);border:1px solid var(--border);
+  background:var(--surface);cursor:pointer;font-size:15px;color:var(--text2);
+  display:flex;align-items:center;justify-content:center;transition:background .12s;
+}
+.header .toggle-btn:hover{background:var(--bg)}
+.header .title-area{flex:1;min-width:0}
+.header .title-area h3{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.header .title-area .sub{font-size:11px;color:var(--text2)}
+.header-actions{display:flex;align-items:center;gap:6px}
+.header-actions .badge{
+  display:flex;align-items:center;gap:4px;font-size:11px;padding:3px 8px;
+  border-radius:20px;white-space:nowrap;
+}
+.header-actions .badge.on{background:#d1fae5;color:#065f46}
+.header-actions .badge.off{background:#fee2e2;color:#991b1b}
+.header-actions .clear-btn{
+  width:30px;height:30px;border-radius:var(--radius-sm);border:1px solid var(--border);
+  background:var(--surface);cursor:pointer;font-size:14px;color:var(--text2);
+  display:flex;align-items:center;justify-content:center;
+}
+.header-actions .clear-btn:hover{background:#fee2e2;color:var(--danger)}
+.messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth;background:#fafbfc}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.msg{display:flex;gap:8px;max-width:85%;animation:slideUp .3s ease}
+.msg.user{align-self:flex-end;flex-direction:row-reverse}
+.msg.bot{align-self:flex-start}
+.msg .avatar{
+  width:32px;height:32px;border-radius:10px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:14px;
+  box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+.msg.user .avatar{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff}
+.msg.bot .avatar{background:linear-gradient(135deg,#10b981,#059669);color:#fff}
+.msg .body{position:relative}
+.msg .bubble{padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.6;word-break:break-word}
+.msg.user .bubble{background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+.msg.bot .bubble{background:var(--surface);color:var(--text);border:1px solid var(--border);border-bottom-left-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.msg .timestamp{font-size:10px;color:var(--text3);margin-top:3px}
+.msg.user .timestamp{text-align:right;margin-right:2px}
+.msg.bot .timestamp{margin-left:2px}
+.msg .copy-btn{
+  position:absolute;top:-6px;right:4px;padding:2px 6px;border-radius:6px;
+  border:1px solid var(--border);background:var(--surface);color:var(--text2);
+  cursor:pointer;font-size:10px;opacity:0;transition:opacity .15s;z-index:5;
+}
+.msg .body:hover .copy-btn{opacity:1}
+.msg .copy-btn.copied{color:var(--success);border-color:var(--success)}
+/* Markdown */
+.msg.bot .bubble p{margin:0 0 6px}.msg.bot .bubble p:last-child{margin:0}
+.msg.bot .bubble code{font-size:.85em;background:rgba(0,0,0,.06);padding:1px 5px;border-radius:4px}
+.msg.bot .bubble pre{margin:8px 0;border-radius:8px;overflow-x:auto;font-size:12px;line-height:1.5}
+.msg.bot .bubble pre code{background:none;padding:0;font-size:inherit}
+.msg.bot .bubble ul,.msg.bot .bubble ol{margin:4px 0;padding-left:20px}
+.msg.bot .bubble li{margin:2px 0}
+.msg.bot .bubble strong{font-weight:600}
+.msg.bot .bubble blockquote{border-left:3px solid var(--primary);margin:6px 0;padding:2px 10px;color:var(--text2)}
+.msg.bot .bubble table{border-collapse:collapse;width:100%;margin:6px 0}.msg.bot .bubble th,.msg.bot .bubble td{border:1px solid var(--border);padding:4px 8px;font-size:13px}
+.typing{display:flex;gap:4px;padding:4px 0}.typing span{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:bounce 1.4s infinite ease-in-out}.typing span:nth-child(1){animation-delay:-.32s}.typing span:nth-child(2){animation-delay:-.16s}@keyframes bounce{0%,80%,100%{transform:scale(0)}40%{transform:scale(1)}}
+.welcome{text-align:center;padding:40px 16px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.welcome .hero{width:72px;height:72px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:36px;color:#fff;margin-bottom:16px;box-shadow:0 8px 24px rgba(99,102,241,.25);animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.welcome h2{font-size:18px;font-weight:700;margin-bottom:4px}.welcome p{font-size:13px;color:var(--text2);margin-bottom:20px;max-width:300px}
+.hint-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:400px}
+.hint-chips button{
+  padding:8px 16px;border:1px solid var(--border);border-radius:20px;
+  background:var(--surface);cursor:pointer;font-size:13px;color:var(--text);
+  transition:all .15s;white-space:nowrap;
+}
+.hint-chips button:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-bg)}
+.input-area{padding:12px 16px;border-top:1px solid var(--border);flex-shrink:0;background:var(--surface)}
+.input-row{display:flex;align-items:flex-end;gap:8px;max-width:720px;margin:0 auto;background:var(--bg);border-radius:16px;padding:6px 8px;border:2px solid transparent;transition:border-color .2s}
+.input-row:focus-within{border-color:var(--primary);background:var(--surface)}
+.input-row textarea{flex:1;border:none;background:transparent;outline:none;font-size:14px;line-height:1.5;font-family:inherit;resize:none;max-height:120px;min-height:36px;padding:4px 8px;color:var(--text)}
+.input-row textarea::placeholder{color:var(--text3)}
+.input-row .stop-btn{
+  width:34px;height:34px;border-radius:10px;border:none;background:var(--danger);
+  color:#fff;cursor:pointer;font-size:14px;flex-shrink:0;display:none;
+  align-items:center;justify-content:center;
+}
+.input-row .stop-btn.visible{display:flex}
+.input-row .send-btn{
+  width:34px;height:34px;border-radius:10px;border:none;background:var(--primary);
+  color:#fff;cursor:pointer;font-size:16px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .15s,transform .1s;
+}
+.input-row .send-btn:hover{background:var(--primary-hover)}
+.input-row .send-btn:active{transform:scale(.95)}
+.input-row .send-btn:disabled{background:#c7d2fe;cursor:not-allowed}
+.footer-hint{text-align:center;font-size:10px;color:var(--text3);padding:4px 0 0}
+
+/* Mobile sidebar overlay */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20}
+.overlay.show{display:block}
+@media (max-width:767px){
+  .sidebar:not(.collapsed){position:fixed;top:0;left:0;bottom:0;z-index:25;box-shadow:4px 0 20px rgba(0,0,0,.12)}
+  .sidebar.collapsed{position:static;width:0;margin:0}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="overlay" id="overlay"></div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-inner">
+      <div class="sidebar-logo">
+        <div class="icon">&#x1F916;</div>
+        <div class="name">畅扫智能客服</div>
+      </div>
+      <button class="btn-new" onclick="SC.newChat()">+ 新建对话</button>
+      <div class="session-list" id="sessionList">
+        <div class="label">会话历史</div>
+        <div class="empty-sessions" id="emptySessions">暂无历史会话</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header class="header">
+      <button class="toggle-btn" onclick="SC.toggleSidebar()" title="切换侧边栏">&#x2630;</button>
+      <div class="title-area">
+        <h3 id="headerTitle">新对话</h3>
+        <div class="sub" id="headerSub">畅扫机器人 Multi-Agent 智能客服</div>
+      </div>
+      <div class="header-actions">
+        <div class="badge on" id="healthBadge"><span>&#x25CF;</span> 已连接</div>
+        <button class="clear-btn" onclick="SC.clearChat()" title="清除对话">&#x1F5D1;</button>
+      </div>
+    </header>
+    <div class="messages" id="msgList">
+      <div class="welcome" id="welcome">
+        <div class="hero">&#x1F916;</div>
+        <h2>您好！我是畅扫智能客服</h2>
+        <p>基于 Multi-Agent 架构，解答扫地机器人选购、使用、故障排查等所有问题</p>
+        <div class="hint-chips">
+          <button onclick="SC.quickAsk('大户型适合什么扫地机器人')">&#x1F3E0; 户型推荐</button>
+          <button onclick="SC.quickAsk('扫地机器人如何保养')">&#x1F9F9; 维护保养</button>
+          <button onclick="SC.quickAsk('机器人迷路了怎么办')">&#x1F9ED; 故障排查</button>
+          <button onclick="SC.quickAsk('2000元预算买什么好')">&#x1F4B0; 预算推荐</button>
+          <button onclick="SC.quickAsk('帮我生成使用报告')">&#x1F4CA; 使用报告</button>
+          <button onclick="SC.quickAsk('我要申请售后服务')">&#x1F6E0; 申请售后</button>
+        </div>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="input-row">
+        <textarea id="input" placeholder="输入问题，Enter 发送，Shift+Enter 换行" rows="1" onkeydown="SC.handleKey(event)"></textarea>
+        <button class="stop-btn" id="stopBtn" onclick="SC.stopGen()" title="停止生成">&#x25A0;</button>
+        <button class="send-btn" id="sendBtn" onclick="SC.send()" title="发送">&#x27A4;</button>
+      </div>
+      <div class="footer-hint">AI 生成内容仅供参考 · 请以官方信息为准</div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Minimal Markdown renderer (no external deps) ──
+var SimpleMD = (function() {
+  function esc(t) {
+    var d = document.createElement('div');
+    d.appendChild(document.createTextNode(t));
+    return d.innerHTML;
+  }
+  function render(text) {
+    if (!text) return '';
+    var html = esc(text);
+    // Bold **text** or __text__
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    // Italic *text*
+    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    // Inline code `code`
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+    // Headers
+    html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+    html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+    html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+    // Unordered lists
+    html = html.replace(/^[\*\-] (.+)$/gm, '<li>$1</li>');
+    html = html.replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>');
+    // Ordered lists
+    html = html.replace(/^\d+\. (.+)$/gm, '<li>$1</li>');
+    // Blockquotes
+    html = html.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+    // Horizontal rules
+    html = html.replace(/^---$/gm, '<hr>');
+    // Line breaks (double newline = paragraph)
+    var parts = html.split(/\n\n+/);
+    for (var i = 0; i < parts.length; i++) {
+      if (!/^<(h[1-3]|ul|ol|blockquote|pre|hr|li)/.test(parts[i].trim())) {
+        parts[i] = '<p>' + parts[i].replace(/\n/g, '<br>') + '</p>';
+      }
+    }
+    html = parts.join('');
+    // Clean up empty tags
+    html = html.replace(/<p>\s*<\/p>/g, '');
+    return html;
+  }
+  return { render: render };
+})();
+</script>
+<script>
+(function(){
+'use strict';
+
+// ── Config marked ──
+function renderMarkdown(text) { return SimpleMD.render(text); }
+
+// ── localStorage keys ──
+var K_SESSIONS = 'smartclean_sessions';
+var K_CURRENT  = 'smartclean_current';
+var K_MSGS     = 'smartclean_msgs_';
+
+// ── State ──
+var sessions = loadSessions();
+var currentId = loadCurrentId();
+var messages  = loadLocalMessages(currentId);
+var loading   = false;
+var abortCtrl = null;
+var sidebarCollapsed = false;
+
+// Ensure current session exists
+if (!currentId || !sessions.find(function(s){return s.id===currentId})) {
+  currentId = genId();
+  saveCurrentId(currentId);
+  ensureSession(currentId, '新对话');
+}
+
+// ── Helpers ──
+function genId(){return crypto.randomUUID ? crypto.randomUUID() : 'sess_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function now(){return Date.now()}
+function escapeHtml(txt){var d=document.createElement('div');d.appendChild(document.createTextNode(txt));return d.innerHTML}
+function makeTitle(t){return (t||'').replace(/\s+/g,' ').slice(0,30)}
+
+// ── localStorage ops ──
+function loadSessions(){try{var r=localStorage.getItem(K_SESSIONS);return r?JSON.parse(r):[]}catch(e){return[]}}
+function saveSessions(){try{localStorage.setItem(K_SESSIONS,JSON.stringify(sessions))}catch(e){}}
+function loadCurrentId(){return localStorage.getItem(K_CURRENT)}
+function saveCurrentId(id){localStorage.setItem(K_CURRENT,id)}
+function loadLocalMessages(sid){try{var r=localStorage.getItem(K_MSGS+sid);return r?JSON.parse(r):[]}catch(e){return[]}}
+function saveLocalMessages(){try{localStorage.setItem(K_MSGS+currentId,JSON.stringify(messages))}catch(e){}}
+function removeLocalMessages(sid){try{localStorage.removeItem(K_MSGS+sid)}catch(e){}}
+
+function ensureSession(id, title) {
+  if (!sessions.find(function(s){return s.id===id})) {
+    sessions.unshift({id:id,title:title||'新对话',createdAt:now(),updatedAt:now()});
+    saveSessions();
+  }
+}
+
+function upsertCurrentSession() {
+  var title = '新对话';
+  for (var i=0;i<messages.length;i++) {
+    if (messages[i].role==='user') { title = makeTitle(messages[i].content); break; }
+  }
+  var found = false;
+  for (var j=0;j<sessions.length;j++) {
+    if (sessions[j].id===currentId) { sessions[j].title=title; sessions[j].updatedAt=now(); found=true; break; }
+  }
+  if (!found) sessions.unshift({id:currentId,title:title,createdAt:now(),updatedAt:now()});
+  saveSessions();
+}
+
+// ── Health check ──
+function checkHealth() {
+  fetch('/health').then(function(r){
+    var badge = document.getElementById('healthBadge');
+    if (r.ok) { badge.className='badge on'; badge.innerHTML='<span>&#x25CF;</span> 已连接'; }
+    else { badge.className='badge off'; badge.innerHTML='<span>&#x25CB;</span> 已断开'; }
+  }).catch(function(){
+    var badge = document.getElementById('healthBadge');
+    badge.className='badge off'; badge.innerHTML='<span>&#x25CB;</span> 已断开';
+  });
+}
+
+// ── Render sidebar ──
+function renderSidebar() {
+  var list = document.getElementById('sessionList');
+  sessions.sort(function(a,b){return b.updatedAt-a.updatedAt});
+  var html = '<div class="label">会话历史</div>';
+  if (sessions.length===0) {
+    html += '<div class="empty-sessions" id="emptySessions">暂无历史会话</div>';
+  } else {
+    for (var i=0;i<sessions.length;i++) {
+      var s = sessions[i];
+      var active = s.id===currentId ? ' active' : '';
+      var t = new Date(s.updatedAt);
+      var timeStr = formatTime(s.updatedAt);
+      html += '<div class="session-item'+active+'" onclick="SC.switchSession(\''+s.id+'\')">'+
+        '<span class="title">'+escapeHtml(s.title||'新对话')+'</span>'+
+        '<span class="time">'+timeStr+'</span>'+
+        '<button class="del" onclick="event.stopPropagation();SC.deleteSession(\''+s.id+'\')" title="删除">&times;</button>'+
+        '</div>';
+    }
+  }
+  list.innerHTML = html;
+}
+
+function formatTime(ts) {
+  if (!ts) return '';
+  var d=new Date(ts), diff=now()-ts;
+  if (diff<6e4) return '刚刚';
+  if (diff<36e5) return Math.floor(diff/6e4)+'分钟前';
+  if (diff<864e5) return Math.floor(diff/36e5)+'小时前';
+  return (d.getMonth()+1)+'/'+d.getDate();
+}
+
+function formatMsgTime(ts) {
+  var d=new Date(ts);
+  return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+}
+
+// ── Chat UI ──
+function scrollBottom() {
+  var el = document.getElementById('msgList');
+  requestAnimationFrame(function(){ el.scrollTop=el.scrollHeight; });
+}
+
+function removeWelcome() {
+  var w = document.getElementById('welcome');
+  if (w) w.remove();
+}
+
+function addMessageBubble(role, content, ts) {
+  removeWelcome();
+  var div = document.createElement('div');
+  div.className = 'msg ' + role;
+
+  var avatarHtml = role==='user'
+    ? '<div class="avatar">&#x1F464;</div>'
+    : '<div class="avatar">&#x1F916;</div>';
+
+  var bodyHtml;
+  if (role==='user') {
+    bodyHtml = '<div class="body"><div class="bubble">'+escapeHtml(content)+'</div>'+
+      '<div class="timestamp">'+formatMsgTime(ts)+'</div></div>';
+  } else {
+    var rendered = renderMarkdown(content);
+    bodyHtml = '<div class="body">'+
+      '<button class="copy-btn" onclick="SC.copyMsg(this)" title="复制">复制</button>'+
+      '<div class="bubble">'+rendered+'</div>'+
+      '<div class="timestamp">'+formatMsgTime(ts)+'</div></div>';
+  }
+  div.innerHTML = avatarHtml + bodyHtml;
+  document.getElementById('msgList').appendChild(div);
+  scrollBottom();
+  return div;
+}
+
+function showWelcome() {
+  document.getElementById('msgList').innerHTML =
+    '<div class="welcome" id="welcome">'+
+      '<div class="hero">&#x1F916;</div>'+
+      '<h2>您好！我是畅扫智能客服</h2>'+
+      '<p>基于 Multi-Agent 架构，解答扫地机器人选购、使用、故障排查等所有问题</p>'+
+      '<div class="hint-chips">'+
+        '<button onclick="SC.quickAsk(\'大户型适合什么扫地机器人\')">&#x1F3E0; 户型推荐</button>'+
+        '<button onclick="SC.quickAsk(\'扫地机器人如何保养\')">&#x1F9F9; 维护保养</button>'+
+        '<button onclick="SC.quickAsk(\'机器人迷路了怎么办\')">&#x1F9ED; 故障排查</button>'+
+        '<button onclick="SC.quickAsk(\'2000元预算买什么好\')">&#x1F4B0; 预算推荐</button>'+
+        '<button onclick="SC.quickAsk(\'帮我生成使用报告\')">&#x1F4CA; 使用报告</button>'+
+        '<button onclick="SC.quickAsk(\'我要申请售后服务\')">&#x1F6E0; 申请售后</button>'+
+      '</div>'+
+    '</div>';
+}
+
+function renderMessages() {
+  var ml = document.getElementById('msgList');
+  ml.innerHTML = '';
+  if (messages.length===0) { showWelcome(); return; }
+  for (var i=0;i<messages.length;i++) {
+    var m = messages[i];
+    addMessageBubble(m.role, m.content, m.timestamp);
+  }
+}
+
+function addTyping() {
+  removeWelcome();
+  var div = document.createElement('div');
+  div.className = 'msg bot';
+  div.id = 'typing-msg';
+  div.innerHTML = '<div class="avatar">&#x1F916;</div><div class="body"><div class="bubble"><div class="typing"><span></span><span></span><span></span></div><div class="status-text" style="font-size:11px;color:var(--text3);margin-top:4px;">正在分析意图...</div></div></div>';
+  document.getElementById('msgList').appendChild(div);
+  scrollBottom();
+}
+function removeTyping() { var e=document.getElementById('typing-msg'); if(e)e.remove(); }
+
+// ── Actions ──
+function newChat() {
+  abortCtrl && abortCtrl.abort();
+  upsertCurrentSession();
+  currentId = genId();
+  saveCurrentId(currentId);
+  ensureSession(currentId, '新对话');
+  messages = [];
+  saveLocalMessages();
+  showWelcome();
+  document.getElementById('headerTitle').textContent = '新对话';
+  document.getElementById('headerSub').textContent = '畅扫机器人 Multi-Agent 智能客服';
+  renderSidebar();
+  document.getElementById('input').value='';
+  document.getElementById('input').style.height='auto';
+  document.getElementById('input').focus();
+  if (window.innerWidth < 768) { setSidebarCollapsed(true); }
+}
+
+function switchSession(id) {
+  if (id===currentId) return;
+  abortCtrl && abortCtrl.abort();
+  loading = false;
+  document.getElementById('stopBtn').classList.remove('visible');
+  document.getElementById('sendBtn').style.display = 'flex';
+  upsertCurrentSession();
+  currentId = id;
+  saveCurrentId(id);
+  messages = loadLocalMessages(id);
+  saveLocalMessages();
+  renderMessages();
+  // Update header
+  var s = null;
+  for (var i=0;i<sessions.length;i++) { if(sessions[i].id===id){s=sessions[i];break;} }
+  document.getElementById('headerTitle').textContent = s ? s.title : '对话';
+  document.getElementById('headerSub').textContent = messages.length+' 条消息';
+  renderSidebar();
+  document.getElementById('input').focus();
+  if (window.innerWidth < 768) { setSidebarCollapsed(true); }
+  // Load history from backend
+  loadHistory(id);
+}
+
+async function loadHistory(id) {
+  try {
+    var r = await fetch('/api/history/'+encodeURIComponent(id));
+    if (!r.ok) return;
+    var data = await r.json();
+    if (data.messages && data.messages.length>0) {
+      // Merge with local (backend is source of truth for roles & content)
+      var merged = [];
+      for (var i=0;i<data.messages.length;i++) {
+        var bm = data.messages[i];
+        merged.push({role:bm.role,content:bm.content,timestamp:bm.timestamp||now()});
+      }
+      messages = merged;
+      saveLocalMessages();
+      renderMessages();
+      upsertCurrentSession();
+      renderSidebar();
+      document.getElementById('headerSub').textContent = messages.length+' 条消息';
+    }
+  } catch(e){ /* backend might be down */ }
+}
+
+function deleteSession(id) {
+  if (!confirm('确定删除这条对话记录？')) return;
+  abortCtrl && abortCtrl.abort();
+  sessions = sessions.filter(function(s){return s.id!==id});
+  saveSessions();
+  removeLocalMessages(id);
+  if (id===currentId) {
+    if (sessions.length>0) { switchSession(sessions[0].id); }
+    else { newChat(); }
+  } else {
+    renderSidebar();
+  }
+}
+
+function clearChat() {
+  abortCtrl && abortCtrl.abort();
+  loading = false;
+  document.getElementById('stopBtn').classList.remove('visible');
+  messages = [];
+  saveLocalMessages();
+  showWelcome();
+  document.getElementById('headerTitle').textContent = '新对话';
+  document.getElementById('headerSub').textContent = '对话已清除';
+  document.getElementById('input').value='';
+  document.getElementById('input').focus();
+}
+
+function copyMsg(btn) {
+  var bubble = btn.parentElement.querySelector('.bubble');
+  if (!bubble) return;
+  var text = bubble.textContent || bubble.innerText || '';
+  navigator.clipboard.writeText(text).then(function(){
+    btn.textContent = '已复制';
+    btn.classList.add('copied');
+    setTimeout(function(){ btn.textContent='复制'; btn.classList.remove('copied'); }, 2000);
+  }).catch(function(){});
+}
+
+// ── Send / Stop ──
+function quickAsk(text) {
+  document.getElementById('input').value = text;
+  send();
+}
+
+function handleKey(e) {
+  if (e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
+}
+
+function stopGen() {
+  if (abortCtrl) { abortCtrl.abort(); abortCtrl=null; }
+  loading = false;
+  document.getElementById('stopBtn').classList.remove('visible');
+  document.getElementById('sendBtn').style.display = 'flex';
+}
+
+function showThinking(msg) {
+  var t = document.getElementById('thinking-msg');
+  if (!t) return;
+  t.querySelector('.status-text').textContent = msg;
+}
+
+async function send() {
+  if (loading) return;
+  var input = document.getElementById('input');
+  var text = input.value.trim();
+  if (!text) return;
+
+  // Add user message
+  var ts = now();
+  messages.push({role:'user', content:text, timestamp:ts});
+  saveLocalMessages();
+  addMessageBubble('user', text, ts);
+  document.getElementById('headerTitle').textContent = makeTitle(text);
+  document.getElementById('headerSub').textContent = '分析中...';
+
+  input.value = '';
+  input.style.height = 'auto';
+  addTyping();
+  loading = true;
+  document.getElementById('sendBtn').style.display = 'none';
+  document.getElementById('stopBtn').classList.add('visible');
+  abortCtrl = new AbortController();
+
+  try {
+    var resp = await fetch('/api/chat/stream', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({message:text, user_id:'web-user', session_id:currentId}),
+      signal: abortCtrl.signal,
+    });
+    if (!resp.ok) throw new Error('HTTP '+resp.status);
+
+    var reader = resp.body.getReader();
+    var decoder = new TextDecoder();
+    var buffer = '';
+    var finalContent = '';
+    var finalIntent = '';
+    var finalCompliance = true;
+    var lastAgent = '';
+
+    while (true) {
+      var result = await reader.read();
+      if (result.done) break;
+      buffer += decoder.decode(result.value, {stream: true});
+      var lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (!line.startsWith('data: ')) continue;
+        var jsonStr = line.slice(6);
+        try {
+          var evt = JSON.parse(jsonStr);
+        } catch(e) { continue; }
+
+        if (evt.type === 'thinking') {
+          if (evt.agent !== lastAgent) {
+            lastAgent = evt.agent;
+            showThinking(evt.message);
+          }
+        } else if (evt.type === 'response') {
+          finalContent = evt.content;
+          finalIntent = evt.intent || '';
+          finalCompliance = evt.compliance !== false;
+        } else if (evt.type === 'error') {
+          throw new Error(evt.message);
+        }
+      }
+    }
+
+    removeTyping();
+    if (!finalContent) finalContent = '抱歉，暂时无法处理您的请求。';
+    var respTs = now();
+    messages.push({role:'assistant', content:finalContent, timestamp:respTs});
+    saveLocalMessages();
+    addMessageBubble('assistant', finalContent, respTs);
+
+    document.getElementById('headerTitle').textContent = makeTitle(text);
+    var sub = messages.length+' 条消息';
+    if (finalIntent && finalIntent !== 'unknown') sub = finalIntent + ' | ' + sub;
+    document.getElementById('headerSub').textContent = sub;
+    upsertCurrentSession();
+    renderSidebar();
+  } catch(e) {
+    removeTyping();
+    if (e.name !== 'AbortError') {
+      messages.push({role:'assistant', content:'抱歉，服务暂时不可用：'+e.message, timestamp:now()});
+      saveLocalMessages();
+      addMessageBubble('assistant', '抱歉，服务暂时不可用：'+e.message, now());
+      document.getElementById('headerSub').textContent = '发送失败';
+    }
+  } finally {
+    loading = false;
+    abortCtrl = null;
+    document.getElementById('stopBtn').classList.remove('visible');
+    document.getElementById('sendBtn').style.display = 'flex';
+    document.getElementById('input').focus();
+  }
+}
+
+// ── Sidebar toggle ──
+function toggleSidebar() { setSidebarCollapsed(!sidebarCollapsed); }
+
+function setSidebarCollapsed(v) {
+  sidebarCollapsed = v;
+  var el = document.getElementById('sidebar');
+  var ov = document.getElementById('overlay');
+  if (v) { el.classList.add('collapsed'); ov.classList.remove('show'); }
+  else { el.classList.remove('collapsed'); if (window.innerWidth<768) ov.classList.add('show'); }
+}
+
+// Close overlay on click
+document.getElementById('overlay').addEventListener('click', function(){ setSidebarCollapsed(true); });
+
+// Close sidebar on Escape
+document.addEventListener('keydown', function(e){
+  if (e.key==='Escape') setSidebarCollapsed(true);
+});
+
+// ── Auto-resize textarea ──
+document.getElementById('input').addEventListener('input', function(){
+  this.style.height='auto';
+  this.style.height=Math.min(this.scrollHeight,120)+'px';
+});
+
+// ── Init ──
+renderSidebar();
+renderMessages();
+checkHealth();
+setInterval(checkHealth, 30000);
+setSidebarCollapsed(window.innerWidth < 768);
+document.getElementById('input').focus();
+
+// ── Export ──
+window.SC = {
+  newChat:newChat, switchSession:switchSession, deleteSession:deleteSession,
+  clearChat:clearChat, copyMsg:copyMsg, quickAsk:quickAsk, send:send,
+  handleKey:handleKey, stopGen:stopGen, toggleSidebar:toggleSidebar
+};
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# 环境变量 / 密钥
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# 向量数据库（本地数据）
+chroma_db/
+
+# Claude Code 本地配置
+.claude/
+
+# 会话缓存（含对话记录）
+data/.session_cache.json
+
+# 跑分/测试结果
+compare_result.json
+compliance_result.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

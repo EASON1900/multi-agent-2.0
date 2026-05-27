@@ -48,7 +48,7 @@
 ```bash
 # 克隆项目
 git clone <repo-url>
-cd python-impl
+cd multi-agent-2.0-main
 
 # 创建虚拟环境
 python -m venv venv
@@ -66,7 +66,7 @@ cp .env.example .env
 ### 运行
 
 ```bash
-python api/main.py
+python -m api.main
 ```
 
 访问 `http://localhost:8000` 打开 Web 聊天界面。
